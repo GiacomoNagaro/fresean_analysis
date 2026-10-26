@@ -1,0 +1,27 @@
+# large trajectories (see data/README.md)
+*.trr
+*.xtc
+*.edr
+*.cpt
+# simulation run directories (inputs are kept: *.mdp, *.top, *.itp, scripts)
+simulations/*/0[1-4]_*/
+simulations/*/*.gro
+simulations/*/mdout.mdp
+simulations/*/prod_*ps.mdp
+simulations/*/pipeline.log
+simulations/after_orca.log
+simulations/fyf_water/build/leap.log
+# ORCA scratch files
+simulations/orca_water/*.tmp*
+simulations/orca_water/*.gbw
+simulations/orca_water/*.densities*
+# python / jupyter / env
+__pycache__/
+.ipynb_checkpoints/
+env/
+ctypes/*.o
+ctypes/*.so
+# cached analysis results and generated figures
+cache/
+figures/*
+!figures/.gitkeep

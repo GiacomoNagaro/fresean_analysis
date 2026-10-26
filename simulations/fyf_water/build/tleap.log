@@ -1,0 +1,93 @@
+-I: Adding /share/pkg.8/amber/22/install/dat/leap/prep to search path.
+-I: Adding /share/pkg.8/amber/22/install/dat/leap/lib to search path.
+-I: Adding /share/pkg.8/amber/22/install/dat/leap/parm to search path.
+-I: Adding /share/pkg.8/amber/22/install/dat/leap/cmd to search path.
+-f: Source build_fyf.leap.
+
+Welcome to LEaP!
+(no leaprc in search path)
+Sourcing: ./build_fyf.leap
+----- Source: /share/pkg.8/amber/22/install/dat/leap/cmd/leaprc.protein.ff14SB
+----- Source of /share/pkg.8/amber/22/install/dat/leap/cmd/leaprc.protein.ff14SB done
+Log file: ./leap.log
+Loading parameters: /share/pkg.8/amber/22/install/dat/leap/parm/parm10.dat
+Reading title:
+PARM99 + frcmod.ff99SB + frcmod.parmbsc0 + OL3 for RNA
+Loading parameters: /share/pkg.8/amber/22/install/dat/leap/parm/frcmod.ff14SB
+Reading force field modification type file (frcmod)
+Reading title:
+ff14SB protein backbone and sidechain parameters
+Loading library: /share/pkg.8/amber/22/install/dat/leap/lib/amino12.lib
+Loading library: /share/pkg.8/amber/22/install/dat/leap/lib/aminoct12.lib
+Loading library: /share/pkg.8/amber/22/install/dat/leap/lib/aminont12.lib
+Checking 'fyf'....
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+Close contact of 0.686 angstroms between nonbonded atoms HD2 and H
+-------  .R<NPHE 1>.A<HD2 20> and .R<TYR 2>.A<H 2>
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+Close contact of 1.433 angstroms between nonbonded atoms HD2 and N
+-------  .R<NPHE 1>.A<HD2 20> and .R<TYR 2>.A<N 1>
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+Close contact of 1.030 angstroms between nonbonded atoms CD2 and H
+-------  .R<NPHE 1>.A<CD2 19> and .R<TYR 2>.A<H 2>
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+Close contact of 1.451 angstroms between nonbonded atoms HE2 and O
+-------  .R<NPHE 1>.A<HE2 18> and .R<TYR 2>.A<O 21>
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+Close contact of 0.816 angstroms between nonbonded atoms HD2 and H
+-------  .R<TYR 2>.A<HD2 19> and .R<CPHE 3>.A<H 2>
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+Close contact of 1.369 angstroms between nonbonded atoms HD2 and N
+-------  .R<TYR 2>.A<HD2 19> and .R<CPHE 3>.A<N 1>
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+Close contact of 0.851 angstroms between nonbonded atoms CD2 and H
+-------  .R<TYR 2>.A<CD2 18> and .R<CPHE 3>.A<H 2>
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+Close contact of 1.383 angstroms between nonbonded atoms HE2 and O
+-------  .R<TYR 2>.A<HE2 17> and .R<CPHE 3>.A<O 20>
+Checking parameters for unit 'fyf'.
+Checking for bond parameters.
+Checking for angle parameters.
+check:  Warnings: 8
+Unit is OK.
+Total unperturbed charge:  -0.000000
+Total perturbed charge:    -0.000000
+Writing pdb file: fyf_leap.pdb
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+ Converting N-terminal residue name to PDB format: NPHE -> PHE
+
+/share/pkg.8/amber/22/install/bin/teLeap: Warning!
+ Converting C-terminal residue name to PDB format: CPHE -> PHE
+Checking Unit.
+Building topology.
+Building atom parameters.
+Building bond parameters.
+Building angle parameters.
+Building proper torsion parameters.
+Building improper torsion parameters.
+ total 23 improper torsions applied
+Building H-Bond parameters.
+Incorporating Non-Bonded adjustments.
+Not Marking per-residue atom chain types.
+Marking per-residue atom chain types.
+  (Residues lacking connect0/connect1 - 
+   these don't have chain types marked:
+
+	res	total affected
+
+	CPHE	1
+	NPHE	1
+  )
+ (no restraints)
+	Quit
+
+Exiting LEaP: Errors = 0; Warnings = 10; Notes = 0.

@@ -1,0 +1,7 @@
+# Same peptide/parameters as build_fyf.leap, but with mbondi3 radii for GBn2 implicit solvent
+# (used only for the harmonic normal mode reference, see simulations/fyf_harmonic)
+source leaprc.protein.ff14SB
+set default PBRadii mbondi3
+fyf = sequence { NPHE TYR CPHE }
+saveamberparm fyf fyf_gb.prmtop fyf_gb.inpcrd
+quit

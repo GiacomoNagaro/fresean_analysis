@@ -1,0 +1,8 @@
+# Zwitterionic Phe-Tyr-Phe (NH3+ ... COO-), AMBER ff14SB
+source leaprc.protein.ff14SB
+fyf = sequence { NPHE TYR CPHE }
+check fyf
+charge fyf
+savepdb fyf fyf_leap.pdb
+saveamberparm fyf fyf.prmtop fyf.inpcrd
+quit

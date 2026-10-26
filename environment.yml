@@ -1,0 +1,21 @@
+name: fresean-tutorial
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - ipykernel
+  - ipywidgets
+  - jupyterlab
+  - nbconvert
+  - matplotlib
+  - numpy=1.26
+  - scipy
+  - tqdm
+  - mdanalysis>=2.9   # 2.7 cannot read GROMACS 2025 tpr files (tpx 137)
+  - pyvista
+  # only needed to (re)generate the harmonic normal modes of FYF (simulations/fyf_harmonic)
+  - openmm
+  - parmed
+  - pip
+  - pip:
+      - pyvista[jupyter]
