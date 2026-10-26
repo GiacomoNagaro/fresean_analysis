@@ -160,3 +160,9 @@ Large trajectories are **git-ignored** (GitHub's limit is 100 MB per file); see 
 * 22:20 — notebook 01 final.
 * 23:37 — FYF production finished; extraction 23:38–23:56.
 * 23:57–00:10 — notebook 02 pre-analysis, harmonic modes recomputed for the new conformation, notebook 02 final.
+* 2026-10-26 01:00–01:35 — user request: 30 s GIF movies (VMD) of the full trajectories, single water + peptide →
+  `simulations/movies/make_movies.sh`, output `figures/movies/{water_single,FYF_peptide}.gif` (committed; ~7 and ~10 MB).
+  VMD notes: use `module load vmd/1.9.4-alpha` (1.9.3 needs an intel/netcdf module chain); in `-dispdev text`,
+  `display resize` silently aborts the script on this cluster, so frames are rendered at the default 672x848 and
+  cropped with ImageMagick. Do not use `make_ndx ... name 1` to name a new group (renames the default group 1);
+  the script writes the one-water index file directly.

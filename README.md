@@ -45,6 +45,10 @@ Everything needed to reproduce the data is in `simulations/` (see also `SESSION_
 - `simulations/run_md.sh` — runs one system through all stages; `simulations/extract_data.sh` — writes the files in `data/`.
 - `simulations/orca_water/water.inp` — ORCA CCSD(T)/aug-cc-pVTZ optimization + numerical frequencies.
 - `simulations/fyf_harmonic/fyf_harmonic_nma.py` — OpenMM normal mode analysis of FYF (ff14SB/GBn2).
+- `simulations/movies/make_movies.sh` — VMD (Tachyon, headless) movies of the full production runs, written to `figures/movies/`:
+  `water_single.gif` (one water molecule, 300 ps) and `FYF_peptide.gif` (the peptide, 2 ns). Each is 30 s at 20 fps (600 frames),
+  so one movie frame is 0.5 ps (water) or 3.3 ps (FYF): the movies show tumbling and conformational changes, not bond vibrations.
+  The molecule is kept centred (translation removed, no rotational fit).
 
 ## Literature
 

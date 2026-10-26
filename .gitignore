@@ -25,5 +25,8 @@ ctypes/*.so
 cache/
 figures/*
 !figures/.gitkeep
+!figures/movies/
+figures/movies/*
+!figures/movies/*.gif
 .*_offsets.npz
 .*_offsets.lock
