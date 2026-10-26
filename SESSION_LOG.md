@@ -19,22 +19,23 @@ Reference tutorial: <https://github.com/HeydenLabASU-collab/FRESEAN-tutorial> (M
 | ORCA CCSD(T)/aug-cc-pVTZ water opt + NumFreq | **done**: 1645.9 / 3810.0 / 3919.2 cm⁻¹, r(OH) 0.9616 Å, 104.18°; files in `data/orca-water/` |
 | Water box: EM → NVT → NPT → **NVT prod 300 ps** | **done**; `data/water-300K/` extracted (128 molecules, 200 ps) |
 | FYF in water: EM → NVT → NPT | done |
-| FYF in water: **NVT prod 2 ns** | running since 21:40 (`simulations/fyf_water/04_prod`), ≈ 12-20 ps/min → ETA ≈ 00:00-00:30 |
+| FYF in water: **NVT prod 2 ns** | **done** 23:37 (24.6 ns/day on 8 ranks); `data/FYF-water-300K/` extracted (64 peptide atoms, 2 ns, 828 MB) |
 | Notebook 00 (toy model) | **final**, executed |
 | Notebook 01 (water vs ORCA) | **final**, executed with final data (≈ 1 min run time) |
-| Notebook 02 (FYF) | written and tested on the first 200 ps of production; final run waits for the full 2 ns |
-| FYF harmonic modes (OpenMM, ff14SB/GBn2) | computed from the test-run `conformation-1.xyz`; **must be recomputed after the final notebook-02 pre-analysis** (see "Remaining steps") |
+| Notebook 02 (FYF) | **final**, executed with the full 2 ns (≈ 3 min first run, ≈ 1.5 min with cache) |
+| FYF harmonic modes (OpenMM, ff14SB/GBn2) | **final**, from the final `conformation-1.xyz` (minimum 1.00 Å RMSD from it, no imaginary modes) |
 | git repo | initialised locally, remote = GiacomoNagaro/fresean_analysis (not pushed) |
 
-### Remaining steps (in order)
-1. Wait for `simulations/fyf_water/pipeline.log` to print "fyf_water finished".
-2. `simulations/extract_data.sh fyf` (peptide-only tpr/trr into `data/FYF-water-300K/`); remove stale
-   `data/FYF-water-300K/.traj.trr_offsets.*` (MDAnalysis cache) and any stale file in `cache/`.
-3. Run notebook 02 once (it writes `data/FYF-water-300K/conformation-1.xyz`; it may fail at the harmonic part if
-   `min.xyz` is from the old structure — that's fine).
-4. `python simulations/fyf_harmonic/fyf_harmonic_nma.py` (from repo root, env activated) → new `min.xyz`, modes.
-5. Run notebook 02 again (final). Check figures, update the markdown interpretation if numbers changed.
-6. Commit. User pushes (`git push -u origin main`) after adding the SSH key to GitHub.
+### Remaining steps
+All computations and notebooks are done and committed locally. Left for the user:
+1. Push (`git push -u origin main`) after adding the SSH key to GitHub (see "Pushing to GitHub").
+2. Decide where to host the git-ignored trajectories for people outside the SCC (`data/README.md`).
+3. Optional: delete the 74 GB full FYF trajectory `simulations/fyf_water/04_prod/04_prod.trr` (and the 5.4 GB water
+   one) once the extracted `data/` files are no longer needed for re-extraction.
+
+If the FYF analysis is ever redone (new trajectory or selection): run notebook 02 → run
+`simulations/fyf_harmonic/fyf_harmonic_nma.py` → **delete the `cache/FYF_corrMatrix_*` file** (it was aligned to the old
+`min.xyz`) and the `data/FYF-water-300K/.traj.trr_offsets.*` files → run notebook 02 again.
 
 ---
 
@@ -113,9 +114,13 @@ Reference tutorial: <https://github.com/HeydenLabASU-collab/FRESEAN-tutorial> (M
 * Water notebook results (final data): librations R_z (twist) 434, R_x (rock) 476, R_y (wag) 718 cm⁻¹; translations
   peak at 42 cm⁻¹ (T_z also ~250 cm⁻¹ = H-bond stretch); every gas-phase mode has a 0.99–1.00 overlap with a
   significant FRESEAN eigenvector at its liquid peak.
-* FYF test (first 200 ps): 99.9 % of frames in state "b-b-ttt" (β backbone, all χ1 trans); amide I at 1678 cm⁻¹
-  (Tyr2 C=O), 0.98 overlap with harmonic mode 147 (1671 cm⁻¹); low-frequency harmonic modes are blue-shifted and
-  broadened in explicit water; 25 clusters at cutoff 0.3 → the 8 largest are analysed.
+* FYF final (2 ns): backbone β/PPII throughout; χ1 jumps of Phe3 (0.4 ns) and Tyr2 (0.55, 1.75 ns). States:
+  b-b-tg-g- 59.6 %, b-b-ttt 20.1 %, b-b-tg+g- 12.9 %, b-b-ttg- 7.2 %. Analysed segment: frames 319535–410085
+  (362 ps of b-b-tg-g-); peptide T from VDoS 302.6 K; sum of VDoS 192.14 (191.96 DOF). One low-frequency peak at 42 cm⁻¹.
+  Zero-frequency modes 1–5 are 86–99 % translation/rotation. 26 clusters at cutoff 0.3 → 8 largest, peaks
+  42–175 cm⁻¹; best harmonic overlaps 0.54–0.79 for the 4 lowest clusters, < 0.2 above 140 cm⁻¹. Harmonic modes
+  below ~200 cm⁻¹ are blue-shifted in explicit water. Amide I at 1678 cm⁻¹ (Tyr2 C=O), 0.80 overlap with harmonic
+  mode 147 (1672 cm⁻¹).
 
 ### Electronic structure (ORCA 6.1.1) — `simulations/orca_water/`
 * Gas-phase H2O, **CCSD(T)/aug-cc-pVTZ** (frozen core), TightOpt + VeryTightSCF, **NumFreq**
@@ -153,3 +158,5 @@ Large trajectories are **git-ignored** (GitHub's limit is 100 MB per file); see 
 * 21:50 — water production done; re-run at average NPT volume 21:52–22:01; data extracted 22:17.
 * 22:00–22:20 — notebook 02 tested on 200 ps of FYF production; harmonic modes computed; plots/clustering refined.
 * 22:20 — notebook 01 final.
+* 23:37 — FYF production finished; extraction 23:38–23:56.
+* 23:57–00:10 — notebook 02 pre-analysis, harmonic modes recomputed for the new conformation, notebook 02 final.

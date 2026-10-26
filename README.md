@@ -13,7 +13,7 @@ The difference is the systems:
 | `02-tutorial_FYF-water-300K.ipynb` | Phe-Tyr-Phe zwitterion in water, 300 K (AMBER ff14SB + flexible TIP3P). **Only peptide atoms enter the VDoS.** | harmonic modes (ff14SB, GBn2 implicit water) |
 
 Suggested order for a ~90 min session: theory slides/notebook 00 (≈30 min) → notebook 01 (≈25 min) → notebook 02 (≈30 min).
-Run times on one core: 00 < 1 min, 01 ≈ 3-5 min, 02 ≈ 5-10 min (a cached correlation matrix is written on the first run).
+Run times on one core: 00 < 1 min, 01 ≈ 1 min, 02 ≈ 3 min on the first run, then ≈ 1.5 min (the correlation matrix is cached in `cache/`).
 
 ## Setup
 
@@ -40,7 +40,8 @@ Everything needed to reproduce the data is in `simulations/` (see also `SESSION_
 
 - `simulations/forcefield/` — ff14SB peptide topology (tleap → ParmEd) and flexible TIP3P water.
 - `simulations/mdp/` — EM, NVT (100 ps), NPT (500 ps) and production parameters: 300 K, 0.5 fs time step, **no constraints**,
-  positions and velocities written every 4 fs, Nose-Hoover + Parrinello-Rahman during production (same as the reference tutorial).
+  positions and velocities written every 4 fs, NVT Nose-Hoover (τ = 1 ps) during production at the average NPT volume
+  (Parrinello-Rahman with these settings was unstable; see `SESSION_LOG.md`).
 - `simulations/run_md.sh` — runs one system through all stages; `simulations/extract_data.sh` — writes the files in `data/`.
 - `simulations/orca_water/water.inp` — ORCA CCSD(T)/aug-cc-pVTZ optimization + numerical frequencies.
 - `simulations/fyf_harmonic/fyf_harmonic_nma.py` — OpenMM normal mode analysis of FYF (ff14SB/GBn2).

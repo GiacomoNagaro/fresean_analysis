@@ -144,13 +144,23 @@ s0, nRun = longest_run(states == target)
 trajIndices = np.arange(dihFrames[s0], dihFrames[s0 + nRun - 1] + 1)
 print(f"selected conformation {target}: longest segment {len(trajIndices) * dt:.1f} ps "
       f"(frames {trajIndices[0]}-{trajIndices[-1]}) out of {len(u.trajectory) * dt:.0f} ps")
+# limit the analysis to 500 ps (125000 frames) to keep memory use moderate (~2 GB); more data -> less noise
+maxFrames = 125000
+if len(trajIndices) > maxFrames:
+    trajIndices = trajIndices[:maxFrames]
+    print(f"using the first {maxFrames * dt:.0f} ps of this segment")
 if len(trajIndices) < 2 * nCorr:
     print("Warning: segment shorter than 2 * nCorr frames")
 
 # %% [markdown]
+# The backbone stays extended ($\beta$/PPII) for the full 2 ns, but the $\chi_1$ rotamers of Tyr2 and Phe3 jump at 0.4, 0.55 and
+# 1.75 ns. Mixing frames from different rotamers would give "modes" that are just the differences between conformations, so we use
+# only the longest continuous stretch of the most populated state.
+
+# %% [markdown]
 # ### Representative structure of the selected conformation
 #
-# As in the reference tutorial, we compute a pairwise RMSD matrix (every 100th frame of the segment) and take the structure
+# As in the reference tutorial, we compute a pairwise RMSD matrix (≈ 400 frames evenly spread over the segment) and take the structure
 # with the most neighbours within 0.75 Å as representative. We write it to `data/FYF-water-300K/conformation-1.xyz`.
 #
 # The **alignment reference** is the structure obtained by energy-minimizing this representative structure with the same
@@ -160,7 +170,7 @@ if len(trajIndices) < 2 * nCorr:
 
 # %%
 unwrap = pbc.unwrap(u)
-rmsdFrames = trajIndices[::100]
+rmsdFrames = trajIndices[::max(100, len(trajIndices) // 400)]
 coords = []
 for f in rmsdFrames:
     u.trajectory[f]
@@ -588,8 +598,11 @@ modeviz.write_mode_xyz(f"figures/FYF_mode-at-{freqs[pk]:.0f}cm-1.xyz", elements,
 # ## Summary
 #
 # - Selecting only the peptide atoms gives the VDoS of the solute in solution; the solvent enters only through the dynamics.
-# - In water, translations/rotations of the small peptide are not free: their 1D-VDoS has a peak near 50 cm$^{-1}$ (rattling in the
-#   hydration cage). Damped conformational motions contribute at zero frequency.
+# - The zero-frequency eigenvectors are dominated by translations and rotations of the whole peptide (diffusion). Their 1D-VDoS is
+#   nonzero at 0 cm$^{-1}$ but also peaks at 20-40 cm$^{-1}$, because the hydration cage makes the motion partly oscillatory. Beyond
+#   the first ~6 modes, damped internal (conformational) motions take over.
+# - In 2 ns the tripeptide visits several side-chain rotamer states (the $\chi_1$ jumps), so the analysis is restricted to the longest
+#   segment in one state (here 362 ps of b-b-tg-g-). Longer or multiple segments would reduce the noise in $\mathbf{C}(\omega)$.
 # - Low-frequency harmonic modes are poor descriptions of the actual vibrations in solution (broad, multi-peaked 1D-VDoS, frequency shifts),
 #   while localized high-frequency vibrations remain close to harmonic in shape.
 # - Clustering FRESEAN eigenvectors identifies a small set of key anharmonic low-frequency vibrations, which could serve as

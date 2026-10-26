@@ -42,9 +42,11 @@ and runs in about a minute). Figures are saved in `figures/` and can go straight
 **FYF (notebook 02)**
 - Only peptide atoms in the selection. The solvent acts through forces and damping but adds no DOF to C(ω).
 - The trajectory segment is chosen in one conformation (backbone + χ1 states) and aligned to a structure (the GBn2 minimum) for which harmonic modes exist.
+  In 2 ns the backbone stays extended, but the χ1 rotamers jump three times, so only 362 ps (state b-b-tg-g-) are used.
 - Zero frequency: diffusion (translations/rotations) plus damped conformational modes, which are candidates for collective variables.
 - Low frequency: few clustered anharmonic modes vs. many broad, mixed harmonic modes. Discuss the harmonic-vs-MD frequency scatter plot.
-- High frequency (amide I/COO⁻): localized and close to harmonic in shape.
+  The lowest clusters (42–100 cm⁻¹) still resemble a harmonic mode (overlap 0.5–0.8, blue-shifted); above ~140 cm⁻¹ no harmonic mode matches (< 0.2).
+- High frequency (amide I/COO⁻): localized and close to harmonic in shape (amide I 1678 cm⁻¹ vs. harmonic 1672 cm⁻¹, overlap 0.8).
 
 ## Possible questions
 - *Why 0.5 fs and no constraints?* X-H stretches must be integrated explicitly (period ~9 fs). Constraints would remove DOF and
