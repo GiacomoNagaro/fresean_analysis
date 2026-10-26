@@ -232,6 +232,7 @@ print("harmonic frequencies, ORCA output  (cm-1):", np.round(freqsORCA[6:], 1))
 refModes = np.vstack([TR, vibVecs])
 refLabels = ["T$_x$", "T$_y$", "T$_z$", "R$_x$ (rock)", "R$_y$ (wag)", "R$_z$ (twist)",
              "bend", "sym. stretch", "asym. stretch"]
+refTags = ["Tx", "Ty", "Tz", "Rx", "Ry", "Rz", "bend", "sym-stretch", "asym-stretch"]   # for file names
 refFreqs = np.concatenate([np.zeros(6), harmFreqVib])
 print("orthonormality check, max |Q Q^T - 1| =", np.abs(refModes @ refModes.T - np.eye(9)).max())
 for k in range(6, 9):
@@ -505,10 +506,15 @@ plt.tight_layout(); plt.savefig("figures/water-300K_totalVDoS.png", dpi=300); pl
 # The VDoS of a single water molecule in the liquid has four regions: hindered translations ($\lesssim$ 300 cm$^{-1}$,
 # with the hydrogen-bond "cage rattling" around 50 cm$^{-1}$ and the O···O stretch near 200 cm$^{-1}$),
 # librations (hindered rotations, 400-1000 cm$^{-1}$), the HOH bend and the OH stretches.
-# The dashed red lines are the gas-phase CCSD(T) harmonic frequencies. Note that the differences in the
-# bend/stretch region mix two effects: **(i)** the force field (flexible TIP3P) is not CCSD(T), and
-# **(ii)** anharmonicity + hydrogen bonding in the liquid (red-shift and broadening of the stretches).
-# The comparison of mode **shapes** below is not affected by (i).
+# The dashed red lines are the gas-phase CCSD(T) harmonic frequencies. Differences between the MD peaks and these lines combine
+# two effects: **(i)** the force field is not CCSD(T), and **(ii)** the liquid environment (hydrogen bonds, anharmonicity, damping).
+#
+# Here (i) dominates. Our flexible TIP3P model (bond/angle terms from the `FLEXIBLE` block of GROMACS' `amber99sb-ildn.ff/tip3p.itp`)
+# has a stiff angle term: its gas-phase harmonic bend is already at ≈ 2030 cm$^{-1}$, compared with 1646 cm$^{-1}$ from CCSD(T)
+# and 1595 cm$^{-1}$ in experiment. Its OH bonds are purely harmonic with fixed charges, so the large hydrogen-bond red-shift of the real
+# liquid's stretch band (≈ 3400 cm$^{-1}$, compared with ≈ 3700 cm$^{-1}$ in the gas) is missing. FRESEAN faithfully reports what the
+# force field does, which makes it a sensitive diagnostic of force-field vibrational properties.
+# The comparison of mode **shapes** below is much less sensitive to (i).
 #
 # ### Eigenvalues as a function of frequency
 #
@@ -570,9 +576,11 @@ plt.tight_layout(); plt.savefig("figures/water-300K_ORCA-modes-1D-VDoS.png", dpi
 #   (cage rattling and hydrogen-bond stretching).
 # - The three **rotations** turn into three *distinct* librational bands, with different frequencies for rotations
 #   about the three molecular axes (the moments of inertia and the hydrogen-bond torques differ).
-# - The **bend** keeps its identity (a single, narrow peak).
-# - The **stretches** are strongly broadened and red-shifted in the liquid (hydrogen bonding + anharmonicity, and
-#   the force field's OH stretch is softer than CCSD(T)).
+#   Translation along the C$_2$ axis ($T_z$, i.e., along the dipole) has extra intensity near 200-250 cm$^{-1}$: this is the
+#   hydrogen-bond (O···O) stretching band.
+# - The **bend** keeps its identity (a single, narrow peak), blue-shifted by the force field (see above).
+# - The **stretches** stay close to their gas-phase frequencies in this force field and remain two distinct bands (symmetric and
+#   asymmetric). They mix slightly with each other and with the bend.
 #
 # ### Overlap of the dominant FRESEAN mode with the gas-phase modes
 #
@@ -583,15 +591,17 @@ plt.tight_layout(); plt.savefig("figures/water-300K_ORCA-modes-1D-VDoS.png", dpi
 
 # %%
 overlap = np.einsum("fni,ki->fnk", eigenvectors, refModes) ** 2   # (freq, FRESEAN mode n, reference mode k)
+# where there is (almost) no VDoS the eigenvectors are just noise: blank those frequencies
+dominantOverlap = np.where((VDoStot > 0.01 * VDoStot.max())[:, None], overlap[:, 0, :], np.nan)
 
-fig, axs = plt.subplots(2, 1, figsize=(8, 5), sharex=True, gridspec_kw={"height_ratios": [1, 1.4]})
+fig, axs = plt.subplots(2, 1, figsize=(8, 5.5), sharex=True, gridspec_kw={"height_ratios": [1, 1.4], "hspace": 0.35})
 axs[0].plot(freqs, VDoStot, color="black")
 axs[0].set_ylabel("total VDoS")
-im = axs[1].imshow(overlap[:, 0, :].T, aspect="auto", origin="lower", cmap="inferno", vmin=0, vmax=1,
+im = axs[1].imshow(dominantOverlap.T, aspect="auto", origin="lower", cmap="inferno", vmin=0, vmax=1,
                    extent=[freqs[0] - wn0 / 2, freqs[-1] + wn0 / 2, -0.5, 8.5], interpolation="nearest")
 axs[1].set_yticks(range(9)); axs[1].set_yticklabels(refLabels, fontsize=8)
 axs[1].set_xlabel("wavenumber (cm$^{-1}$)")
-axs[1].set_title("squared overlap of the dominant FRESEAN eigenvector $\\mathbf{Q}_1(\\omega)$ with gas-phase modes", fontsize=9)
+axs[1].set_title("squared overlap of the dominant FRESEAN eigenvector $\\mathbf{Q}_1(\\omega)$ with gas-phase modes\n(blank: no VDoS)", fontsize=9)
 plt.colorbar(im, ax=axs, label="$|\\mathbf{Q}_1(\\omega)\\cdot\\mathbf{q}_k|^2$", shrink=0.6)
 axs[1].set_xlim(0, 4170)
 plt.savefig("figures/water-300K_FRESEAN-ORCA-overlap-vs-frequency.png", dpi=300, bbox_inches="tight"); plt.show()
@@ -599,14 +609,22 @@ plt.savefig("figures/water-300K_FRESEAN-ORCA-overlap-vs-frequency.png", dpi=300,
 # %% [markdown]
 # ### Overlap matrix at the VDoS peaks
 #
-# Finally, a compact summary: at the peak frequency of each reference mode's 1D-VDoS we take the FRESEAN eigenvector with the
-# largest eigenvalue and compute its overlap $|\mathbf{Q}_1(\omega_{\mathrm{peak}})\cdot\mathbf{q}_k|$ with all 9 reference modes
-# (this is the same kind of comparison matrix as in the reference tutorial). A perfectly diagonal matrix would mean that
-# the liquid-phase vibration at that frequency *is* the gas-phase mode.
+# Finally, a compact summary. For each reference mode $k$ we go to the peak frequency of its 1D-VDoS in the liquid. Among the
+# FRESEAN eigenvectors at that frequency that carry a significant part of the VDoS (eigenvalue > 10 % of the largest one), we take the one
+# that resembles mode $k$ most, and we compute its overlap $|\mathbf{Q}_n(\omega_{\mathrm{peak}})\cdot\mathbf{q}_{k'}|$ with all 9 reference modes $k'$
+# (the same kind of comparison matrix as in the reference tutorial). A perfectly diagonal matrix would mean that each gas-phase mode
+# survives in the liquid as a vibration of its own, only shifted in frequency. Off-diagonal weight means mixing.
+# (Translations, for example, peak at similar frequencies, so looking only at the single dominant eigenvector would give three
+# identical rows; that is why we pick the best-matching significant eigenvector and print its rank.)
 
 # %%
 peakIdx = np.array([np.argmax(VDoSref[k, 1:]) + 1 for k in range(9)])   # skip zero frequency
-Qpeak = eigenvectors[peakIdx, 0]                                         # dominant FRESEAN mode at each peak
+Qpeak, rank = [], []
+for k, p in enumerate(peakIdx):
+    significant = np.where(eigenvalues[p] > 0.1 * eigenvalues[p, 0])[0]
+    n = significant[np.argmax(np.abs(eigenvectors[p, significant] @ refModes[k]))]
+    Qpeak.append(eigenvectors[p, n]); rank.append(n)
+Qpeak, rank = np.array(Qpeak), np.array(rank)
 compare = np.abs(Qpeak @ refModes.T)
 fig, ax = plt.subplots(figsize=(6.5, 5.5))
 im = ax.imshow(compare, cmap="inferno", vmin=0, vmax=1, origin="lower")
@@ -615,23 +633,26 @@ for a in range(9):
         ax.text(b, a, f"{compare[a, b]:.2f}", ha="center", va="center", fontsize=7,
                 color="black" if compare[a, b] > 0.6 else "white")
 ax.set_xticks(range(9)); ax.set_xticklabels(refLabels, rotation=60, ha="right", fontsize=8)
-ax.set_yticks(range(9)); ax.set_yticklabels([f"Q$_1$ at {freqs[p]:.0f} cm$^{{-1}}$" for p in peakIdx], fontsize=8)
+ax.set_yticks(range(9)); ax.set_yticklabels([f"Q$_{{{n+1}}}$ at {freqs[p]:.0f} cm$^{{-1}}$" for n, p in zip(rank, peakIdx)], fontsize=8)
 ax.set_xlabel("gas-phase mode (CCSD(T) / translations / rotations)"); ax.set_ylabel("FRESEAN mode (liquid, 300 K)")
 plt.colorbar(im, label="mode similarity $|\\mathbf{Q}\\cdot\\mathbf{q}|$", shrink=0.8)
 plt.tight_layout(); plt.savefig("figures/water-300K_FRESEAN-ORCA-comparison-matrix.png", dpi=300); plt.show()
 
-print(f"{'reference mode':>15s} {'harmonic (gas)':>15s} {'1D-VDoS peak (liquid)':>22s} {'FRESEAN eigenvalue share':>25s}")
+print(f"{'reference mode':>15s} {'harmonic (gas)':>15s} {'1D-VDoS peak (liquid)':>22s} {'eigenvector rank':>17s} {'share of VDoS':>14s} {'similarity':>11s}")
 for k in range(9):
-    share = eigenvalues[peakIdx[k], 0] / VDoStot[peakIdx[k]]
-    print(f"{refLabels[k]:>15s} {refFreqs[k]:15.0f} {freqs[peakIdx[k]]:22.0f} {share:25.2f}")
+    share = eigenvalues[peakIdx[k], rank[k]] / VDoStot[peakIdx[k]]
+    print(f"{refTags[k]:>15s} {refFreqs[k]:15.0f} {freqs[peakIdx[k]]:22.0f} {rank[k] + 1:17d} {share:14.2f} {compare[k, k]:11.2f}")
 
 # %% [markdown]
-# **Interpretation.** Where the matrix is close to diagonal, FRESEAN recovers the gas-phase modes as the dominant
-# vibration in the liquid at a shifted frequency: the bend and the librations about each molecular axis are good examples.
-# Off-diagonal elements show **mixing** that the harmonic picture cannot describe, e.g., between the symmetric and the
-# asymmetric stretch when the two OH groups of a molecule are in different hydrogen-bonding environments, or between translations
-# and rotations (a molecule rocking in its cage moves its center of mass too). Because the alignment, atom order and mass weighting
-# are identical for both sets of vectors, these overlaps are a direct and fair comparison.
+# **Interpretation.** Where the matrix is close to diagonal, FRESEAN recovers the gas-phase mode as a vibration
+# of its own in the liquid, at a shifted frequency: the bend and the librations about each molecular axis are good examples.
+# Off-diagonal elements show **mixing**, for example:
+# - translation and rotation: out-of-plane translation $T_x$ with wagging $R_y$, and rocking $R_x$ with twisting $R_z$.
+#   In the hydrogen-bonded cage a hindered rotation also moves the center of mass. An isolated molecule cannot show this.
+# - bend and symmetric stretch: both are totally symmetric, so any change of the potential (force field instead of CCSD(T), plus
+#   the liquid) changes how the two internal coordinates combine into normal modes.
+#
+# Because the alignment, atom order and mass weighting are identical for both sets of vectors, these overlaps are a direct and fair comparison.
 #
 # ### Time correlation functions of the dominant FRESEAN modes
 #
@@ -641,19 +662,22 @@ for k in range(9):
 
 # %%
 times = np.arange(nCorr) * dt
-sel3 = [3, 6, 8]   # e.g. rocking libration, bend, asymmetric stretch
+sel3 = [3, 6, 8]   # FRESEAN modes matching: rocking libration, bend, asymmetric stretch
 fig, axs = plt.subplots(len(sel3), len(sel3), figsize=(7, 6), sharex=True, sharey=True)
 tmp1 = np.zeros(2 * nCorr - 1)
 for a, ka in enumerate(sel3):
     for b, kb in enumerate(sel3):
         tmp1[:nCorr] = np.einsum("i,fij,j->f", Qpeak[ka], corrMatrix, Qpeak[kb])
         tmp1[nCorr:] = tmp1[nCorr - 1:0:-1]
-        vcf = np.real(ifft(tmp1))[:nCorr] * avgTemp * (2 * nCorr - 1)
+        # prefactor nCorr: with our VDoS normalization the auto-correlation at tau = 0 is the mode temperature
+        # (checked: the trace over all 9 DOF gives 9 x avgTemp; note that the reference tutorial uses (2 nCorr - 1)
+        # in its notebook 03, which doubles the values)
+        vcf = np.real(ifft(tmp1))[:nCorr] * avgTemp * nCorr
         axs[a, b].plot(times, vcf / winTime[:nCorr] * winTime[0], color="black", lw=0.8, label="actual")
         axs[a, b].plot(times, vcf, color="red", lw=0.8, label="windowed")
         axs[a, b].axhline(0, color="gray", ls=":")
         axs[a, b].set_xlim(0, 0.5); axs[a, b].set_ylim(-350, 350)
-    axs[0, a].set_title(f"Q$_1$ @ {freqs[peakIdx[ka]]:.0f} cm$^{{-1}}$", fontsize=8)
+    axs[0, a].set_title(f"{refLabels[ka]}-like @ {freqs[peakIdx[ka]]:.0f} cm$^{{-1}}$", fontsize=8)
 for ax in axs[-1]:
     ax.set_xlabel("correlation time (ps)")
 axs[1, 0].set_ylabel("time correlation function / $k_B$ (K)")
@@ -670,10 +694,10 @@ plt.tight_layout(); plt.savefig("figures/water-300K_mode-time-correlations.png",
 # %%
 for k in [3, 4, 5, 6, 7, 8]:
     p = peakIdx[k]
-    modeviz.plot_water_modes(refPos, massesMD, [refModes[k], eigenvectors[p, 0]],
-                             [f"gas: {refLabels[k]}", f"liquid: Q$_1$ at {freqs[p]:.0f} cm$^{{-1}}$"])
-    modeviz.write_mode_xyz(f"figures/water_FRESEAN_mode-at-{freqs[p]:.0f}cm-1.xyz", ["O", "H", "H"], refPos,
-                           eigenvectors[p, 0] / sqm, amplitude=0.4)
+    modeviz.plot_water_modes(refPos, massesMD, [refModes[k], Qpeak[k]],
+                             [f"gas: {refLabels[k]}", f"liquid: Q$_{{{rank[k]+1}}}$ at {freqs[p]:.0f} cm$^{{-1}}$"])
+    modeviz.write_mode_xyz(f"figures/water_FRESEAN_{refTags[k]}-like_{freqs[p]:.0f}cm-1.xyz", ["O", "H", "H"], refPos,
+                           Qpeak[k] / sqm, amplitude=0.4)
 
 # %% [markdown]
 # ## Summary and questions for discussion

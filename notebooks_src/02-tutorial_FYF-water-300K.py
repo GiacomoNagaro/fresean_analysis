@@ -240,6 +240,7 @@ else:
         corrMatrix[:, i:, i] = block.T
     corrMatrix /= nFrames
     del vw, tmp1, tmp2, tmp3
+    assert np.abs(corrMatrix).max() > 0, "empty correlation matrix: did the trajectory loop run?"
     np.save(cacheFile, corrMatrix)
 del velocities
 
@@ -261,10 +262,15 @@ VDoSnorm = nCorr * winTime[0] * (8.3145 * 0.1 * avgTemp)
 eigenvalues /= VDoSnorm
 corrMatrix /= VDoSnorm
 VDoStot = np.sum(eigenvalues, axis=1)
-print(f"peptide temperature from the VDoS: {avgTemp:.1f} K")
+print(f"peptide temperature from the VDoS: {avgTemp:.1f} K (thermostat acts on the whole box: 300 K)")
 print(f"sum over VDoS: {VDoStot.sum():.2f} (peptide DOF: {nDOF:.2f})")
 
 # %% [markdown]
+# **Note on the temperature.** The thermostat controls the whole box. The kinetic temperature of the small peptide (192 DOF)
+# fluctuates strongly and slowly: in 20 ps blocks we see values between ≈ 260 and 315 K, because its energy exchanges with the solvent
+# over tens of picoseconds. The temperature from the VDoS of a trajectory *segment* can therefore differ from 300 K by several
+# kelvin. This is physical, not an error. GROMACS (`gmx traj -ot`) gives the same peptide temperatures.
+#
 # ### The total VDoS of the peptide
 #
 # Because the selection only contains peptide atoms, this is the vibrational spectrum of FYF *in water*, without any
@@ -292,7 +298,8 @@ fig, ax = plt.subplots(figsize=(6, 3.5))
 ax.plot(freqs, VDoStot, "o-", color="black", ms=3)
 for p in lowFreqPeakIndices:
     ax.axvline(freqs[p], color="gray", ls="--")
-ax.set_xlim(0, 300); ax.set_ylim(0, None)
+ymaxLow = 1.15 * VDoStot[freqs < 300].max()   # y range of the visible (low-frequency) part
+ax.set_xlim(0, 300); ax.set_ylim(0, ymaxLow)
 ax.set_xlabel("wavenumber (cm$^{-1}$)"); ax.set_ylabel("VDoS"); ax.set_title("low-frequency VDoS")
 plt.tight_layout(); plt.savefig("figures/FYF-water-300K_totalVDoS_low.png", dpi=300); plt.show()
 
@@ -346,15 +353,18 @@ trFraction = np.sum((zeroFreqModes @ TR.T) ** 2, axis=1)
 print("fraction of each zero-frequency mode in the translation/rotation subspace:")
 print(np.round(trFraction, 2))
 
-colors = ["tab:blue"] * 6 + ["tab:red", "tab:orange", "gold", "tab:green"]
-fig, ax = plt.subplots(figsize=(7, 4))
-ax.plot(freqs, VDoStot, color="black", label="total VDoS")
+colors = ["tab:blue"] * 3 + ["tab:cyan"] * 3 + ["tab:red", "tab:orange", "gold", "tab:green"]
+fig, axs = plt.subplots(1, 2, figsize=(11, 3.8))
+axs[0].plot(freqs, VDoStot, color="black", label="total VDoS")
+axs[0].plot(freqs, zeroFreqModesVDoS.sum(0), color="gray", ls="--", label="sum of the 10 modes")
 for m in range(nModes):
-    ax.plot(freqs, zeroFreqModesVDoS[m], color=colors[m], lw=1,
-            label=f"mode {m+1} ({100 * trFraction[m]:.0f}% trans/rot)" if m >= 6 or m == 0 else None)
-ax.plot(freqs, zeroFreqModesVDoS.sum(0), color="gray", ls="--", label="sum of 10 modes")
-ax.set_xlim(0, 300); ax.set_ylim(0, None); ax.set_xlabel("wavenumber (cm$^{-1}$)"); ax.set_ylabel("VDoS")
-ax.legend(fontsize=7, frameon=False); ax.set_title("modes with the largest VDoS at zero frequency")
+    axs[1].plot(freqs, zeroFreqModesVDoS[m], color=colors[m], lw=1.2,
+                label=f"mode {m+1} ({100 * trFraction[m]:.0f}% trans/rot)")
+for ax in axs:
+    ax.set_xlim(0, 300); ax.set_xlabel("wavenumber (cm$^{-1}$)"); ax.legend(fontsize=7, frameon=False)
+axs[0].set_ylim(0, ymaxLow); axs[1].set_ylim(0, None)
+axs[0].set_ylabel("VDoS"); axs[1].set_ylabel("1D-VDoS")
+axs[1].set_title("10 modes with the largest VDoS at zero frequency", fontsize=9)
 plt.tight_layout(); plt.savefig("figures/FYF-water-300K_zero-frequency-VDoS.png", dpi=300); plt.show()
 
 # %% [markdown]
@@ -372,12 +382,12 @@ nP = len(lowFreqPeakIndices)
 fig, axs = plt.subplots(1, nP + 1, figsize=(3.2 * (nP + 1), 3.2))
 for p in range(nP):
     ax = axs[p]
-    ax.plot(freqs, VDoStot, color="black")
+    ax.plot(freqs, VDoStot / 10, color="black", label="total VDoS / 10")
     for m, c in zip(range(nModes), ["tab:red", "tab:orange", "gold", "tab:green", "tab:cyan"]):
         ax.plot(freqs, lowFreqModesVDoS[p, m], color=c, lw=1, label=f"mode {m+1}")
     ax.plot(freqs, lowFreqModesVDoS[p].sum(0), color="gray", ls="--", label="sum")
     ax.axvline(freqs[lowFreqPeakIndices[p]], color="gray", ls=":")
-    ax.set_xlim(0, 300); ax.set_ylim(0, None); ax.set_xlabel("cm$^{-1}$")
+    ax.set_xlim(0, 300); ax.set_ylim(0, None); ax.set_xlabel("cm$^{-1}$")  # modes and total/10 share this scale
     ax.set_title(f"modes at {freqs[lowFreqPeakIndices[p]]:.0f} cm$^{{-1}}$", fontsize=9)
 axs[0].legend(fontsize=7, frameon=False)
 for p, idx in enumerate([0] + list(lowFreqPeakIndices)):
@@ -426,14 +436,17 @@ while matrix.max() > cutoff:
     members = np.where(matrix[center] > cutoff)[0]
     matrix[:, members] = 0
     matrix[members, :] = 0
-clusterModes = vecSel[clusterIndices]
+# clusters are found in order of decreasing size; keep the largest ones for the analysis below
+nClusterKeep = 8
+print(f"{len(clusterIndices)} clusters found; keeping the {nClusterKeep} largest")
+clusterModes = vecSel[clusterIndices[:nClusterKeep]]
 clusterModes /= np.linalg.norm(clusterModes, axis=1)[:, None]
 VDoScluster = np.einsum("mi,fij,mj->mf", clusterModes, corrMatrix, clusterModes)
 order = np.argsort(np.argmax(VDoScluster[:, :30], axis=1))
 clusterModes, VDoScluster = clusterModes[order], VDoScluster[order]
 nCl = len(clusterModes)
 clPeak = freqs[np.argmax(VDoScluster[:, :30], axis=1)]
-print(f"{nCl} clustered low-frequency vibrations, 1D-VDoS peaks at (cm-1):", np.round(clPeak, 0))
+print(f"1D-VDoS peaks of the {nCl} largest clusters (cm-1):", np.round(clPeak, 0))
 
 clColors = plt.cm.tab10(np.arange(nCl) % 10)
 fig, ax = plt.subplots(figsize=(7, 4))
@@ -441,7 +454,7 @@ ax.plot(freqs, VDoStot, color="black", label="total VDoS")
 for m in range(nCl):
     ax.plot(freqs, VDoScluster[m], color=clColors[m], label=f"cluster mode {m+1}")
 ax.plot(freqs, VDoScluster.sum(0), color="gray", ls="--", label="sum")
-ax.set_xlim(0, 300); ax.set_ylim(0, None); ax.set_xlabel("wavenumber (cm$^{-1}$)"); ax.set_ylabel("VDoS")
+ax.set_xlim(0, 300); ax.set_ylim(0, ymaxLow); ax.set_xlabel("wavenumber (cm$^{-1}$)"); ax.set_ylabel("VDoS")
 ax.legend(fontsize=7, frameon=False, ncol=2)
 plt.tight_layout(); plt.savefig("figures/FYF-water-300K_anharmonic-modes-VDoS.png", dpi=300); plt.show()
 
@@ -468,29 +481,37 @@ ax.plot(freqs, VDoStot, color="black", label="total VDoS")
 for c, m in zip(plt.cm.tab10(range(7)), show):
     ax.plot(freqs, VDoSharm[m], color=c, label=f"harmonic mode {m+1} ({harmonicFreqs[m]:.0f} cm$^{{-1}}$)")
     ax.axvline(harmonicFreqs[m], color=c, ls="--", lw=0.8)
-ax.set_xlim(0, 300); ax.set_ylim(0, None); ax.set_xlabel("wavenumber (cm$^{-1}$)"); ax.set_ylabel("VDoS")
+ax.set_xlim(0, 300); ax.set_ylim(0, ymaxLow); ax.set_xlabel("wavenumber (cm$^{-1}$)"); ax.set_ylabel("VDoS")
 ax.legend(fontsize=7, frameon=False)
 plt.tight_layout(); plt.savefig("figures/FYF-water-300K_harmonic-modes-VDoS.png", dpi=300); plt.show()
 
 # %% [markdown]
 # ### All 186 internal modes at once: harmonic frequency vs. where the mode actually vibrates
 #
-# For every harmonic mode we compute the mean frequency of its 1D-VDoS in the MD,
-# $\langle\omega\rangle_k = \sum_\omega \omega\, I_k(\omega) / \sum_\omega I_k(\omega)$, and its spread. Points on the diagonal behave
-# harmonically; points off the diagonal and large error bars indicate anharmonicity, solvent effects, and mode mixing.
+# For every harmonic mode we take the **median** frequency of its 1D-VDoS in the MD (half of the mode's VDoS lies below, half above)
+# and the interquartile range (25-75 %) as "error bar". The median is robust against small contributions far away in frequency, which
+# would dominate a mean. Points on the diagonal behave harmonically; points off the diagonal and long bars indicate anharmonicity,
+# solvent effects, and mode mixing.
 
 # %%
-Iw = VDoSharm[6:, 1:]
-meanW = (Iw * freqs[1:]).sum(1) / Iw.sum(1)
-stdW = np.sqrt((Iw * (freqs[1:] - meanW[:, None]) ** 2).sum(1) / Iw.sum(1))
+cdf = np.cumsum(np.clip(VDoSharm[6:], 0, None), axis=1)
+cdf /= cdf[:, -1:]
+q25, q50, q75 = [np.array([np.interp(q, c, freqs) for c in cdf]) for q in (0.25, 0.5, 0.75)]
 fig, axs = plt.subplots(1, 2, figsize=(10, 4))
 for ax, lim in zip(axs, [4000, 400]):
-    ax.errorbar(harmonicFreqs[6:], meanW, yerr=stdW, fmt="o", ms=3, color="tab:blue", ecolor="0.7", lw=0.8)
+    ax.errorbar(harmonicFreqs[6:], q50, yerr=[q50 - q25, q75 - q50], fmt="o", ms=3, color="tab:blue", ecolor="0.7", lw=0.8)
     ax.plot([0, lim], [0, lim], "k--", lw=0.8)
     ax.set_xlim(0, lim); ax.set_ylim(0, lim)
-    ax.set_xlabel("harmonic frequency (cm$^{-1}$), ff14SB/GBn2"); ax.set_ylabel("mean frequency of 1D-VDoS in MD (cm$^{-1}$)")
+    ax.set_xlabel("harmonic frequency (cm$^{-1}$), ff14SB/GBn2"); ax.set_ylabel("median frequency of 1D-VDoS in MD (cm$^{-1}$)")
 axs[1].set_title("zoom: low-frequency modes", fontsize=9)
 plt.tight_layout(); plt.savefig("figures/FYF-water-300K_harmonic-vs-MD-frequencies.png", dpi=300); plt.show()
+
+# %% [markdown]
+# Above ≈ 400 cm$^{-1}$ almost all modes sit on the diagonal with narrow bars: localized bond stretches and angle bends are nearly
+# harmonic, and the GBn2 harmonic analysis describes them well. Below ≈ 200 cm$^{-1}$ the picture changes. The collective modes are
+# systematically **blue-shifted** in explicit water (the hydration shell cages the peptide and stiffens its large-amplitude motions,
+# which an implicit-solvent Hessian cannot capture), and their 1D-VDoS is very broad. The few points far from the diagonal at higher
+# frequency are harmonic modes whose MD spectrum is split over several bands (mode mixing).
 
 # %% [markdown]
 # ### Overlap between clustered FRESEAN modes and harmonic modes
@@ -511,14 +532,18 @@ for m in range(nCl):
           f"({harmonicFreqs[best[m]+6]:5.0f} cm-1), similarity {compare[m, best[m]]:.2f}")
 
 # %% [markdown]
-# ### A high-frequency example: the amide I / carboxylate region
+# ### A high-frequency example: the amide I band
 #
-# FRESEAN is not limited to low frequencies. At the strongest peak between 1500 and 1900 cm$^{-1}$ we look at the dominant eigenvector,
-# check which atoms carry it, and find the harmonic mode it resembles most.
+# FRESEAN is not limited to low frequencies. The amide I vibration (mostly C=O stretching of the two peptide bonds) is the classic
+# IR/Raman marker of peptide structure. We locate it as the frequency between 1500 and 1900 cm$^{-1}$ where the peptide-bond oxygen atoms
+# carry the most VDoS, then look at the dominant eigenvector there, check which atoms carry it, and find the most similar harmonic mode.
+# (In ff14SB, with harmonic bonds and no polarization, the amide I band lies higher than the experimental ≈ 1650 cm$^{-1}$.)
 
 # %%
+amideO = [a.index for a in sel if a.name == "O" and a.resid < 3]            # carbonyl O of the two peptide bonds
+amideOVDoS = diagVDoS[:, np.ravel([[3 * i, 3 * i + 1, 3 * i + 2] for i in amideO])].sum(1)
 band = np.where((freqs > 1500) & (freqs < 1900))[0]
-pk = band[np.argmax(VDoStot[band])]
+pk = band[np.argmax(amideOVDoS[band])]
 Q1 = eigenvectors[pk, 0]
 atomWeight = (Q1.reshape(nAtoms, 3) ** 2).sum(1)
 topAtoms = np.argsort(atomWeight)[::-1][:6]
@@ -537,16 +562,17 @@ print(f"best harmonic match: mode {bm+1} at {harmonicFreqs[bm]:.0f} cm-1 (simila
 # %%
 bonds = [(b.atoms[0].index, b.atoms[1].index) for b in sel.bonds]
 elements = list(sel.elements)
-fig = plt.figure(figsize=(4 * min(nCl, 4), 4))
-for m in range(min(nCl, 4)):
-    ax = fig.add_subplot(1, min(nCl, 4), m + 1, projection="3d")
+nShow = min(nCl, 8)
+fig = plt.figure(figsize=(16, 4 * ((nShow + 3) // 4)))
+for m in range(nShow):
+    ax = fig.add_subplot((nShow + 3) // 4, 4, m + 1, projection="3d")
     modeviz.plot_molecule_mode(refPos, elements, bonds, masses, clusterModes[m],
                                title=f"cluster mode {m+1} ({clPeak[m]:.0f} cm$^{{-1}}$)", ax=ax, scale=2.0)
     modeviz.write_mode_xyz(f"figures/FYF_cluster-mode-{m+1}.xyz", elements, refPos,
                            clusterModes[m].reshape(nAtoms, 3) / np.sqrt(masses)[:, None], amplitude=1.0)
 plt.tight_layout(); plt.show()
 
-modeviz.plot_molecule_mode(refPos, elements, bonds, masses, Q1, title=f"dominant FRESEAN mode at {freqs[pk]:.0f} cm$^{{-1}}$", scale=1.5)
+modeviz.plot_molecule_mode(refPos, elements, bonds, masses, Q1, title=f"dominant FRESEAN mode at {freqs[pk]:.0f} cm$^{{-1}}$ (amide I)", scale=3.0)
 modeviz.write_mode_xyz(f"figures/FYF_mode-at-{freqs[pk]:.0f}cm-1.xyz", elements, refPos,
                        Q1.reshape(nAtoms, 3) / np.sqrt(masses)[:, None], amplitude=0.3)
 

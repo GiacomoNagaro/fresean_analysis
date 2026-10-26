@@ -1,8 +1,12 @@
 ; Production for FRESEAN mode analysis, 300 K, 1 bar
-; Same protocol as the HeydenLab FRESEAN tutorial (MD-water-300K):
+; Based on the HeydenLab FRESEAN tutorial (MD-water-300K):
 ;   0.5 fs time step, no constraints, flexible water,
 ;   positions + velocities written every 8 steps (4 fs),
-;   Nose-Hoover thermostat (weak, tau 1 ps) + Parrinello-Rahman barostat (tau 2 ps)
+;   Nose-Hoover thermostat (weak, tau 1 ps).
+; Deviation from the reference: NVT (no barostat), starting from the end of the 500 ps
+; C-rescale NPT equilibration. Parrinello-Rahman (tau-p 2 ps) became unstable within
+; ~1 ps in both systems ("Pressure scaling more than 1%" -> atoms moved too far).
+; NVT also avoids any box/velocity rescaling during the analyzed trajectory.
 ; NSTEPS_PLACEHOLDER is replaced by the run script.
 integrator               = md
 dt                       = 0.0005
@@ -21,11 +25,7 @@ tcoupl                   = Nose-Hoover
 tc-grps                  = System
 tau-t                    = 1.0
 ref-t                    = 300
-pcoupl                   = Parrinello-Rahman
-pcoupltype               = isotropic
-tau-p                    = 2.0
-ref-p                    = 1.0
-compressibility          = 4.5e-5
+pcoupl                   = No
 ; ---- shared settings (all stages) ----
 cutoff-scheme            = Verlet
 pbc                      = xyz

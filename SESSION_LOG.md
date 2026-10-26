@@ -17,14 +17,24 @@ Reference tutorial: <https://github.com/HeydenLabASU-collab/FRESEAN-tutorial> (M
 |---|---|
 | Conda env `env/fresean-tutorial` | done (python 3.11, numpy 1.26, MDAnalysis 2.11, OpenMM 8.6, pyvista+trame); kernel "fresean-tutorial" |
 | ORCA CCSD(T)/aug-cc-pVTZ water opt + NumFreq | **done**: 1645.9 / 3810.0 / 3919.2 cm⁻¹, r(OH) 0.9616 Å, 104.18°; files in `data/orca-water/` |
-| FYF in water: EM → NVT 100 ps → NPT 500 ps | done |
-| FYF in water: production 2 ns | running (`simulations/fyf_water/04_prod`) |
-| Water box: EM → NVT → NPT → prod 300 ps | running (started automatically after ORCA by `simulations/after_orca.sh`) |
-| Notebook 00 (toy model) | written + executed OK |
-| Notebook 01 (water vs ORCA) | written; Part A (ORCA) tested OK; Part B waits for water trajectory |
-| Notebook 02 (FYF) | written, untested (waits for production + harmonic modes) |
-| FYF harmonic modes (OpenMM, ff14SB/GBn2) | script written + tested on EM structure; real run needs `conformation-1.xyz` from notebook 02 |
-| git repo | not yet initialised |
+| Water box: EM → NVT → NPT → **NVT prod 300 ps** | **done**; `data/water-300K/` extracted (128 molecules, 200 ps) |
+| FYF in water: EM → NVT → NPT | done |
+| FYF in water: **NVT prod 2 ns** | running since 21:40 (`simulations/fyf_water/04_prod`), ≈ 12-20 ps/min → ETA ≈ 00:00-00:30 |
+| Notebook 00 (toy model) | **final**, executed |
+| Notebook 01 (water vs ORCA) | **final**, executed with final data (≈ 1 min run time) |
+| Notebook 02 (FYF) | written and tested on the first 200 ps of production; final run waits for the full 2 ns |
+| FYF harmonic modes (OpenMM, ff14SB/GBn2) | computed from the test-run `conformation-1.xyz`; **must be recomputed after the final notebook-02 pre-analysis** (see "Remaining steps") |
+| git repo | initialised locally, remote = GiacomoNagaro/fresean_analysis (not pushed) |
+
+### Remaining steps (in order)
+1. Wait for `simulations/fyf_water/pipeline.log` to print "fyf_water finished".
+2. `simulations/extract_data.sh fyf` (peptide-only tpr/trr into `data/FYF-water-300K/`); remove stale
+   `data/FYF-water-300K/.traj.trr_offsets.*` (MDAnalysis cache) and any stale file in `cache/`.
+3. Run notebook 02 once (it writes `data/FYF-water-300K/conformation-1.xyz`; it may fail at the harmonic part if
+   `min.xyz` is from the old structure — that's fine).
+4. `python simulations/fyf_harmonic/fyf_harmonic_nma.py` (from repo root, env activated) → new `min.xyz`, modes.
+5. Run notebook 02 again (final). Check figures, update the markdown interpretation if numbers changed.
+6. Commit. User pushes (`git push -u origin main`) after adding the SSH key to GitHub.
 
 ---
 
@@ -74,13 +84,38 @@ Reference tutorial: <https://github.com/HeydenLabASU-collab/FRESEAN-tutorial> (M
 ### MD protocol (all at 300 K) — `simulations/mdp/`
 * EM (steepest descent, Fmax < 100) → NVT 100 ps (v-rescale, τ=0.1 ps) → NPT 500 ps
   (v-rescale + C-rescale, τp=2 ps) → production.
-* Production follows the reference tutorial's `MD-water-300K` settings: Nose-Hoover (τ=1 ps) +
-  Parrinello-Rahman (τp=2 ps), PME, 1.0 nm cut-offs, `comm-mode = Linear`,
+* Production: **NVT**, Nose-Hoover (τ=1 ps), PME, 1.0 nm cut-offs, `comm-mode = Linear`,
   **x and v written every 8 steps = 4 fs** (Nyquist limit 4170 cm⁻¹, enough for O–H stretches).
+  - Originally NPT with Parrinello-Rahman (τp = 2 ps) like the reference tutorial, but **both systems blew up
+    within ~1 ps** ("Pressure scaling more than 1%" every coupling step → "atoms moved too far between DD steps").
+    Switched to NVT from the end of the C-rescale NPT run (logs: `*/pipeline_failed_PR.log`). NVT also means no box
+    rescaling touches the analysed velocities.
+  - The water box's final NPT frame was 1.45 % below the average NPT volume (NVT pressure +349 bar), so its
+    production was re-run from `03_npt/npt_avgvol.gro` (`gmx editconf -scale 1.004868`, velocities kept):
+    pressure 32 ± 24 bar, T 300.0 K. FYF's final NPT box was fine (−48 ± 13 bar), so it was not rescaled.
 * FYF in water: 1 FYF + 2175 waters (cubic 4.05 nm box, 6589 atoms); production 2 ns.
   Speed: ~31 ns/day on 8 MPI ranks.
 * Water box: 1054 waters (3.2 nm cubic box); production length set when it starts (see Status).
 * Pipeline script: `simulations/run_md.sh <system> <n_ranks> <prod_ps> [nvt|npt|prod]`.
+
+### Analysis-related findings
+* **Flexible TIP3P bend is too stiff**: the GROMACS FLEXIBLE angle constant (628 kJ/mol/rad²) gives a gas-phase
+  bend ≈ 2030 cm⁻¹ (analytic estimate) and 2070 cm⁻¹ in the liquid vs. 1646 (CCSD(T)) / 1595 (exp.). The OH stretches
+  are harmonic, so the liquid shows almost no H-bond red-shift (3848/3907 cm⁻¹). Kept, because the user chose TIP3P
+  and re-running everything with another flexible model (e.g. SPC/Fw) would cost ~3 h. Notebook 01 discusses it as a
+  force-field effect; mode *shapes* still overlap 0.99–1.00 with CCSD(T).
+* **Time-correlation prefactor**: the reference tutorial uses `avgTemp * nCorr` in notebook 01 but
+  `avgTemp * (2*nCorr-1)` in notebook 03; the latter is 2× too large. Verified numerically (trace at τ=0 = nDOF·T
+  with `nCorr`). Our notebooks use `nCorr`.
+* **Peptide temperature fluctuates slowly**: 20 ps block averages of the FYF kinetic temperature range 262–313 K
+  (system thermostat 300 K); first 100 ps average 298.9 K (same in `gmx traj -ot`). Energy exchange with the solvent
+  takes tens of ps. Segments therefore give T ≠ 300 K by several K. This is explained in notebook 02.
+* Water notebook results (final data): librations R_z (twist) 434, R_x (rock) 476, R_y (wag) 718 cm⁻¹; translations
+  peak at 42 cm⁻¹ (T_z also ~250 cm⁻¹ = H-bond stretch); every gas-phase mode has a 0.99–1.00 overlap with a
+  significant FRESEAN eigenvector at its liquid peak.
+* FYF test (first 200 ps): 99.9 % of frames in state "b-b-ttt" (β backbone, all χ1 trans); amide I at 1678 cm⁻¹
+  (Tyr2 C=O), 0.98 overlap with harmonic mode 147 (1671 cm⁻¹); low-frequency harmonic modes are blue-shifted and
+  broadened in explicit water; 25 clusters at cutoff 0.3 → the 8 largest are analysed.
 
 ### Electronic structure (ORCA 6.1.1) — `simulations/orca_water/`
 * Gas-phase H2O, **CCSD(T)/aug-cc-pVTZ** (frozen core), TightOpt + VeryTightSCF, **NumFreq**
@@ -111,4 +146,10 @@ Large trajectories are **git-ignored** (GitHub's limit is 100 MB per file); see 
 * 21:10 — env built under projectnb (home quota full); MDAnalysis upgraded to 2.11 for tpx 137.
 * 21:19 — ORCA finished; water box pipeline (NVT 100 ps, NPT 500 ps, prod 300 ps) auto-started.
 * 21:20 — notebooks 00/01/02 drafted as percent-format scripts in `notebooks_src/` (convert with
-  `python tools/py2nb.py notebooks_src/X.py X.ipynb`); notebook 00 executed OK.
+  `python tools/py2nb.py notebooks_src/X.py X.ipynb`, execute with
+  `jupyter nbconvert --to notebook --execute --inplace --ExecutePreprocessor.kernel_name=fresean-tutorial X.ipynb`
+  from the repo root; `python tools/nb_outputs.py X.ipynb <dir>` dumps text + figures for checking).
+* 21:29 — production runs (NPT, Parrinello-Rahman) crashed; 21:40 relaunched as NVT.
+* 21:50 — water production done; re-run at average NPT volume 21:52–22:01; data extracted 22:17.
+* 22:00–22:20 — notebook 02 tested on 200 ps of FYF production; harmonic modes computed; plots/clustering refined.
+* 22:20 — notebook 01 final.

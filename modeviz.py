@@ -50,11 +50,16 @@ def plot_water_modes(pos, masses, modes, titles, filename=None, scale=0.5):
 def plot_molecule_mode(pos, elements, bonds, masses, mode, title="", scale=1.5, filename=None, ax=None):
     """3D ball-and-stick drawing of a molecule with displacement arrows for one mode.
     pos: (N,3) Angstrom, elements: list of symbols, bonds: list of (i,j) index pairs."""
-    pos = np.asarray(pos)
+    pos = np.asarray(pos, dtype=float)
     d = _displacements(mode, masses) * scale
+    # view the molecule in its principal-axis frame (longest extent along x), rotating arrows alike
+    c = pos.mean(0)
+    _, _, axes = np.linalg.svd(pos - c)
+    pos = (pos - c) @ axes.T
+    d = d @ axes.T
     own = ax is None
     if own:
-        fig = plt.figure(figsize=(6, 5))
+        fig = plt.figure(figsize=(7, 4))
         ax = fig.add_subplot(111, projection="3d")
     for i, j in bonds:
         ax.plot(*pos[[i, j]].T, color="0.6", lw=2)
@@ -62,9 +67,10 @@ def plot_molecule_mode(pos, elements, bonds, masses, mode, title="", scale=1.5, 
                c=[ELEMENT_COLORS.get(e, "purple") for e in elements], edgecolors="black", depthshade=False)
     big = np.linalg.norm(d, axis=1) > 0.05 * scale
     ax.quiver(*pos[big].T, *d[big].T, color="tab:orange", lw=1.5, arrow_length_ratio=0.3)
-    c = pos.mean(0); r = np.abs(pos - c).max() + 1.0
-    ax.set_xlim(c[0] - r, c[0] + r); ax.set_ylim(c[1] - r, c[1] + r); ax.set_zlim(c[2] - r, c[2] + r)
-    ax.set_box_aspect((1, 1, 1)); ax.set_axis_off(); ax.set_title(title, fontsize=9)
+    lo, hi = pos.min(0) - 0.8, pos.max(0) + 0.8
+    ax.set_xlim(lo[0], hi[0]); ax.set_ylim(lo[1], hi[1]); ax.set_zlim(lo[2], hi[2])
+    ax.set_box_aspect(hi - lo); ax.view_init(elev=75, azim=-90)  # look (almost) along the shortest principal axis
+    ax.set_axis_off(); ax.set_title(title, fontsize=9)
     if own:
         plt.tight_layout()
         if filename:

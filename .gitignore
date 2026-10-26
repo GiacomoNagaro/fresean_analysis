@@ -25,3 +25,5 @@ ctypes/*.so
 cache/
 figures/*
 !figures/.gitkeep
+.*_offsets.npz
+.*_offsets.lock
