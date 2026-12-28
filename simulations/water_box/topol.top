@@ -1,9 +1,0 @@
-; Pure flexible TIP3P water
-#include "../forcefield/ff14SB_tip3p_flex_defaults.itp"
-#include "../forcefield/tip3p_flexible.itp"
-
-[ system ]
-Flexible TIP3P water box
-
-[ molecules ]
-SOL              1054
