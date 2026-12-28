@@ -36,6 +36,10 @@ Small input files (topologies, ORCA output, harmonic modes) are in `data/`. The 
 
 ## How the data were generated
 
+Unfortunately due to disk space issues, I have deleted the `simulations/` 
+directory. Hopefully everything else is self-documenting to the point that 
+reproduction isn't a problem.
+
 Everything needed to reproduce the data is in `simulations/` (see also `SESSION_LOG.md` for all decisions):
 
 - `simulations/forcefield/` — ff14SB peptide topology (tleap → ParmEd) and flexible TIP3P water.
